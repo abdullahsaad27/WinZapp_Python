@@ -23,6 +23,9 @@
 name: Branch test build
 
 on:
+  # This branch only: starts the build where the workflow can't be dispatched.
+  push:
+    branches: ["test-build/**"]
   workflow_dispatch:
     inputs:
       run_tests:
@@ -59,7 +62,7 @@ jobs:
   # the next slowdown has a name. One job ran ~22,000 tests in ~25 minutes.
   test-shard:
     name: Run test suite (shard ${{ matrix.shard }}/4)
-    if: inputs.run_tests
+    if: github.event_name == 'push' || inputs.run_tests
     strategy:
       # Every shard to the end: one run reports every failure, not the first.
       fail-fast: false
@@ -93,7 +96,7 @@ jobs:
   test:
     name: Run test suite
     needs: test-shard
-    if: ${{ always() && inputs.run_tests }}
+    if: ${{ always() && (github.event_name == 'push' || inputs.run_tests) }}
     runs-on: ubuntu-latest
     steps:
       - name: Every shard passed
@@ -112,7 +115,7 @@ jobs:
       # claim a version of its own — that is what keeps it unorderable against
       # real releases and impossible to confuse with one.
       artifact-name: winzapp-test-build
-      retention-days: ${{ fromJSON(inputs.retention_days) }}
+      retention-days: ${{ fromJSON(inputs.retention_days || '14') }}
 
   # A build whose suite was skipped is easy to mistake for a normal one weeks
   # later, when only the artifact is left. Say so in the run summary, which is
@@ -132,7 +135,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: winzapp-test-portable
-          retention-days: ${{ fromJSON(inputs.retention_days) }}
+          retention-days: ${{ fromJSON(inputs.retention_days || '14') }}
           if-no-files-found: error
           path: dist/WinZapp.zip
 
